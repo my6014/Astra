@@ -1,0 +1,33 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 23333,
+    "auth_token": "astra-local-dev-token"
+  },
+  "llm": {
+    "provider": "deepseek",
+    "base_url": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat",
+    "api_key": "",
+    "temperature": 0.7,
+    "max_tokens": 2048
+  },
+  "hud": {
+    "always_on_top": true,
+    "opacity": 0.85,
+    "accent_color": "#00FFFF",
+    "position": "right_center",
+    "width": 360,
+    "height": 520
+  },
+  "system": {
+    "status_poll_interval_ms": 2000,
+    "idle_cpu_threshold": 5.0,
+    "idle_memory_mb": 300
+  },
+  "memory": {
+    "short_term_max_turns": 20,
+    "long_term_enabled": true,
+    "event_retention_days": 90
+  }
+}
