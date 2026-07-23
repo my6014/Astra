@@ -1,0 +1,65 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Astra.Core.Models;
+
+namespace Astra.Core.Services;
+
+public class AIServerClient
+{
+    private readonly HttpClient _http;
+    private readonly string _baseUrl;
+    private readonly string _authToken;
+
+    public AIServerClient(ServerConfig server)
+    {
+        _baseUrl = $"http://{server.Host}:{server.Port}";
+        _authToken = server.AuthToken;
+        _http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        _http.DefaultRequestHeaders.Add("X-Auth-Token", _authToken);
+    }
+
+    public async Task<bool> HealthCheckAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var resp = await _http.GetAsync($"{_baseUrl}/health", ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<ChatResponse> ChatAsync(ChatRequest request, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(request);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var resp = await _http.PostAsync($"{_baseUrl}/chat", content, ct);
+        resp.EnsureSuccessStatusCode();
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<ChatResponse>(body) ?? new ChatResponse();
+    }
+
+    public async IAsyncEnumerable<string> ChatStreamAsync(ChatRequest request, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(request);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var requestMsg = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/chat/stream") { Content = content };
+        using var resp = await _http.SendAsync(requestMsg, HttpCompletionOption.ResponseHeadersRead, ct);
+        resp.EnsureSuccessStatusCode();
+        using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        while (!reader.EndOfStream)
+        {
+            var line = await reader.ReadLineAsync(ct);
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (line.StartsWith("data: "))
+                line = line.Substring(6);
+            if (line == "[DONE]") break;
+            yield return line;
+        }
+    }
+}
