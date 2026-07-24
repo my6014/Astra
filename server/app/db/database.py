@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS memory (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key TEXT UNIQUE NOT NULL,
     value TEXT NOT NULL,
+    category TEXT DEFAULT 'general',
     embedding BLOB,
     updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -63,4 +64,15 @@ def get_conn() -> sqlite3.Connection:
 def init_db() -> None:
     conn = get_conn()
     conn.executescript(_SCHEMA)
+    _migrate(conn)
     conn.commit()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Handle schema migrations for existing databases."""
+    cur = conn.cursor()
+    # Migration 001: add category column to memory table
+    cur.execute("PRAGMA table_info(memory)")
+    columns = {row[1] for row in cur.fetchall()}
+    if "category" not in columns:
+        conn.execute("ALTER TABLE memory ADD COLUMN category TEXT DEFAULT 'general'")

@@ -105,6 +105,10 @@ public class AIServerClient
                 "step_action"      => new StreamEvent { Type = StreamEventType.StepAction,      Tool = blob.Tool, Args = blob.Args, Turn = blob.Turn },
                 "step_observation" => new StreamEvent { Type = StreamEventType.StepObservation, Result = blob.Result, Turn = blob.Turn },
                 "tool_log"         => new StreamEvent { Type = StreamEventType.StepAction,      Tool = blob.Tool, Args = blob.Args },
+                "plan_created"     => new StreamEvent { Type = StreamEventType.PlanCreated,     Overview = blob.Overview, SubTasks = blob.Subtasks?.Select(s => new PlanSubTaskInfo { Id = s.Id ?? "", Description = s.Description ?? "" }).ToList() },
+                "subtask_start"    => new StreamEvent { Type = StreamEventType.SubTaskStart,    SubTaskId = blob.SubtaskId, Description = blob.Description },
+                "subtask_done"     => new StreamEvent { Type = StreamEventType.SubTaskDone,     SubTaskId = blob.SubtaskId, Answer = blob.Answer, Ok = blob.Ok },
+                "plan_complete"    => new StreamEvent { Type = StreamEventType.PlanComplete,    Overview = blob.Overview },
                 _                  => null
             };
         }

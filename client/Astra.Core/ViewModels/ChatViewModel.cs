@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -75,10 +76,66 @@ public partial class ChatViewModel : ObservableObject
             var buildingStep = false;
             var currentStep = new ReActStepInfo();
 
+            // Plan tracking state
+            var hasPlan = false;
+
             await foreach (var evt in _client.ChatStreamEventsAsync(request))
             {
                 switch (evt.Type)
                 {
+                    case StreamEventType.PlanCreated:
+                        hasPlan = true;
+                        _currentStreamingMessage.HasPlan = true;
+                        _currentStreamingMessage.PlanOverview = evt.Overview ?? string.Empty;
+
+                        if (evt.SubTasks != null)
+                        {
+                            foreach (var st in evt.SubTasks)
+                            {
+                                _currentStreamingMessage.PlanSubTasks.Add(new PlanSubTaskItem
+                                {
+                                    SubtaskId = st.Id,
+                                    Description = st.Description,
+                                    Status = "pending",
+                                    StatusIcon = "○"
+                                });
+                            }
+                        }
+                        break;
+
+                    case StreamEventType.SubTaskStart:
+                        if (hasPlan)
+                        {
+                            var item = _currentStreamingMessage.PlanSubTasks
+                                .FirstOrDefault(s => s.SubtaskId == evt.SubTaskId);
+                            if (item != null)
+                            {
+                                item.Status = "active";
+                                item.StatusIcon = "◉";
+                                // Trigger status color update
+                                item.OnPropertyChanged(nameof(item.StatusColor));
+                            }
+                        }
+                        break;
+
+                    case StreamEventType.SubTaskDone:
+                        if (hasPlan)
+                        {
+                            var item = _currentStreamingMessage.PlanSubTasks
+                                .FirstOrDefault(s => s.SubtaskId == evt.SubTaskId);
+                            if (item != null)
+                            {
+                                item.Status = evt.Ok ? "done" : "failed";
+                                item.StatusIcon = evt.Ok ? "✓" : "✗";
+                                item.OnPropertyChanged(nameof(item.StatusColor));
+                            }
+                        }
+                        break;
+
+                    case StreamEventType.PlanComplete:
+                        // All subtasks done – plan summary will be in the text content
+                        break;
+
                     case StreamEventType.StepStart:
                         buildingStep = true;
                         currentStep = new ReActStepInfo { Turn = evt.Turn };

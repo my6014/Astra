@@ -20,6 +20,19 @@ public partial class ChatMessage : ObservableObject
 
     /// <summary>Whether this message has ReAct steps to display.</summary>
     public bool HasSteps => Steps.Count > 0;
+
+    // ── Plan tracking (for multi-step planning) ──────────────
+
+    /// <summary>Plan overview text (set when plan_created arrives).</summary>
+    [ObservableProperty]
+    private string _planOverview = string.Empty;
+
+    /// <summary>Whether a plan is being executed.</summary>
+    [ObservableProperty]
+    private bool _hasPlan;
+
+    /// <summary>Subtask progress items.</summary>
+    public ObservableCollection<PlanSubTaskItem> PlanSubTasks { get; set; } = new();
 }
 
 public class ChatRequest
@@ -69,7 +82,17 @@ public enum StreamEventType
     StepThought,
     StepAction,
     StepObservation,
+    PlanCreated,
+    SubTaskStart,
+    SubTaskDone,
+    PlanComplete,
     Done
+}
+
+public class PlanSubTaskInfo
+{
+    public string Id { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
 }
 
 public class StreamEvent
@@ -84,6 +107,39 @@ public class StreamEvent
     public Dictionary<string, object>? Args { get; set; }
     /// <summary>Tool result (for StepObservation).</summary>
     public Dictionary<string, object>? Result { get; set; }
+    // Plan-related fields
+    public string? Overview { get; set; }
+    public List<PlanSubTaskInfo>? SubTasks { get; set; }
+    public string? SubTaskId { get; set; }
+    public string? Description { get; set; }
+    public string? Answer { get; set; }
+    public bool Ok { get; set; }
+}
+
+// ── Plan models ───────────────────────────────────────────────────
+
+public class PlanSubTaskItem : ObservableObject
+{
+    [ObservableProperty]
+    private string _subtaskId = string.Empty;
+
+    [ObservableProperty]
+    private string _description = string.Empty;
+
+    [ObservableProperty]
+    private string _status = "pending"; // pending | active | done | failed
+
+    [ObservableProperty]
+    private string _statusIcon = "○";
+
+    // Status-dependent colors
+    public string StatusColor => Status switch
+    {
+        "active" => "#FF00FFFF",
+        "done" => "#FF00FF88",
+        "failed" => "#FFFF4444",
+        _ => "#66E0FFFF"
+    };
 }
 
 /// <summary>A parsed JSON blob from SSE (used for deserialization).</summary>
@@ -95,4 +151,26 @@ internal class SseJsonBlob
     public string? Tool { get; set; }
     public Dictionary<string, object>? Args { get; set; }
     public Dictionary<string, object>? Result { get; set; }
+    // Plan-related fields
+    public string? Overview { get; set; }
+    public List<SubTaskBlob>? Subtasks { get; set; }
+    public string? SubtaskId { get; set; }
+    public string? Description { get; set; }
+    public string? Answer { get; set; }
+    public bool Ok { get; set; }
+    public List<SubtaskSummaryBlob>? Summary { get; set; }
+}
+
+internal class SubTaskBlob
+{
+    public string? Id { get; set; }
+    public string? Description { get; set; }
+    public List<string>? DependsOn { get; set; }
+}
+
+internal class SubtaskSummaryBlob
+{
+    public string? SubtaskId { get; set; }
+    public string? Description { get; set; }
+    public bool Ok { get; set; }
 }

@@ -63,15 +63,24 @@
 ### 架构亮点
 
 ```
-用户消息 → ReAct Agentic Loop (server)
-  ├─ Thought: LLM 分析意图
-  ├─ Action: 并行调用工具 (asyncio.gather)
-  ├─ Observation: 工具结果回填
-  ├─ Reflection: 判断是否需要更多工具
-  └─ Final Answer: 流式输出到客户端
+用户消息 → 记忆检索 (RAG) → Planner 判断复杂度
+  ├─ 简单任务 → ReAct agentic loop
+  │    ├─ Thought: LLM 分析意图
+  │    ├─ Action: 并行调用工具 (asyncio.gather)
+  │    ├─ Observation: 工具结果回填
+  │    ├─ Reflection: 判断是否需要更多工具
+  │    └─ Final Answer: 流式输出到客户端
+  └─ 复杂任务 → 拆解为 Subtask 计划
+       ├─ SubTask 1 (ReAct loop) → 结果
+       ├─ SubTask 2 (ReAct loop, 依赖 1) → 结果
+       ├─ ...
+       └─ 汇总 → Final Answer
+
+后台: LLM 提取记忆 → memory.remember() → 对话持久化
 
 SSE 事件流:
-  step_start → step_thought → step_action → step_observation → ... → text chunks → [DONE]
+  简单: step_start → step_thought → step_action → step_observation → text → [DONE]
+  复杂: plan_created → subtask_start → (ReAct steps...) → subtask_done → ... → plan_complete → text → [DONE]
 ```
 
 ---
@@ -80,15 +89,73 @@ SSE 事件流:
 
 无
 
+### Phase 2.2：RAG 持久记忆（本次完成）
+
+- [x] **对话持久化** — 每轮对话自动存入 `conversation` 表
+- [x] **语义记忆检索** — 中文分词 + token 重叠打分，无需 embedding 模型
+- [x] **LLM 记忆提取** — 每轮对话后，LLM 提取用户事实（低 token 消耗）
+- [x] **System Prompt 注入** — 相关记忆 + 最近对话自动注入上下文
+- [x] **记忆 CRUD** — `remember` / `recall` / `forget` / `recall_all`
+- [x] **后台 Fire-and-Forget** — 记忆提取不阻塞用户响应
+- [x] **数据库迁移** — 自动为旧数据库添加 `category` 列
+
+### RAG 数据流
+
+```
+用户消息 → 关键词分词 → memory.recall(query) → 匹配记忆
+         → DB 加载最近对话
+         → 注入 system prompt（记忆 + 最近上下文）
+         → ReAct Agentic Loop → 最终回答
+         → 后台: LLM.extract_memories() → memory.remember()
+         → 对话存入 conversation 表
+```
+
 ---
 
 ## 待办 📋
 
+### Phase 2.3：多步 Planner（本次完成）
+
+- [x] **LLM 任务拆解** — `decompose_task()` 判断任务复杂度并拆分为 subtask JSON
+- [x] **依赖拓扑排序** — `_topo_sort()` 按依赖关系排列执行顺序
+- [x] **多步执行引擎** — `execute_plan()` 逐个子任务调用 ReAct agentic loop
+- [x] **上下文传递** — 前置 subtask 结果自动注入到后续 subtask 的 prompt
+- [x] **SSE 事件流** — `plan_created` → `subtask_start` → ReAct steps → `subtask_done` → `plan_complete`
+- [x] **客户端计划 UI** — WPF 计划面板，显示 overview + 子任务进度（○→◉→✓/✗）
+- [x] **智能降级** — 简单任务（问候、时间查询等）自动跳过 Planner，走原有 agentic loop
+
+### Planner 数据流
+
+```
+用户: "整理桌面文件、清理临时文件、生成系统报告"
+  ↓
+LLM.decompose_task() → Plan {
+  overview: "整理桌面、清理临时文件、生成系统报告",
+  subtasks: [
+    {id:"1", desc:"搜索并整理桌面文件", depends:[]},
+    {id:"2", desc:"搜索并清理临时文件", depends:[]},
+    {id:"3", desc:"生成系统状态报告", depends:["1","2"]}
+  ]
+}
+  ↓
+_topo_sort → 1, 2 并行 → 3 (依赖 1,2 完成)
+  ↓
+每个 subtask 执行 agentic_loop → ReAct Thought/Action/...
+  ↓
+汇总: ## overview\n✓ subtask1: ...\n✓ subtask2: ...
+```
+
+### SSE 新事件
+
+| 事件 | type | 含义 |
+|------|------|------|
+| `plan_created` | 计划生成 | overview + subtasks 列表 |
+| `subtask_start` | 子任务开始 | subtask_id + description |
+| `subtask_done` | 子任务完成 | subtask_id + answer + ok |
+| `plan_complete` | 计划完成 | overview + summary |
+
 ### Phase 2 剩余
 
-- [ ] **RAG 记忆检索** — 对话前从 SQLite `memory` 表检索相关历史
-- [ ] **对话持久化** — 聊天记录存 `conversation` 表
-- [ ] **多步 Planner** — 复杂任务自动拆解子任务
 - [ ] **Semantic Kernel 评估** — 调研 Microsoft SK 替换现有 Agent 层
 - [ ] **通知系统** — HUD 主动提醒气泡
 - [ ] **视觉打磨** — 动画过渡、加载状态、弹出效果
@@ -113,7 +180,7 @@ SSE 事件流:
 | 后端 | FastAPI + Python | 3.11+ |
 | LLM | DeepSeek (OpenAI 兼容) | deepseek-chat |
 | 数据库 | SQLite | 原生 sqlite3 |
-| Agent 模式 | ReAct (自研) | - |
+| Agent 模式 | ReAct + Planner (自研) | - |
 
 ---
 
@@ -140,9 +207,12 @@ dotnet run --project client\Astra.Hud\Astra.Hud.csproj
 | [setting.json](../config/setting.json) | 全局配置模板 |
 | [setting.local.json](../config/setting.local.json) | 本地敏感配置（不入库） |
 | [personality.json](../config/personality.json) | Astra 人格配置 |
-| [main.py](../server/app/main.py) | FastAPI 入口 + ReAct system prompt |
-| [client.py](../server/app/llm/client.py) | LLM 客户端 + ReAct agentic loop |
+| [main.py](../server/app/main.py) | FastAPI 入口 + ReAct system prompt + RAG 集成 |
+| [client.py](../server/app/llm/client.py) | LLM 客户端 + ReAct agentic loop + Planner + 记忆提取 |
 | [tool_manager.py](../server/app/agent/tool_manager.py) | 工具管理器 + schema |
+| [planner.py](../server/app/agent/planner.py) | 多步 Planner（任务拆解+依赖排序+进度事件） |
+| [memory_manager.py](../server/app/memory/memory_manager.py) | 记忆管理器（对话/记忆/偏好/事件） |
+| [database.py](../server/app/db/database.py) | SQLite 初始化 + 迁移 |
 | [ChatViewModel.cs](../client/Astra.Core/ViewModels/ChatViewModel.cs) | 聊天 VM + ReAct 步骤处理 |
 | [ChatMessage.cs](../client/Astra.Core/Models/ChatMessage.cs) | 消息/步骤/事件模型 |
 | [AIServerClient.cs](../client/Astra.Core/Services/AIServerClient.cs) | SSE 解析 + 结构化事件 |

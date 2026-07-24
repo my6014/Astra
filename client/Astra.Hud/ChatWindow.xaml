@@ -81,6 +81,39 @@
                                                Foreground="#66E0FFFF"
                                                Margin="0,0,0,2" />
 
+                                    <!-- Plan progress (multi-step planning) -->
+                                    <Border MaxWidth="340"
+                                            Background="#0F00FF88"
+                                            CornerRadius="6"
+                                            Padding="8,6"
+                                            Margin="0,2"
+                                            BorderBrush="#3300FF88"
+                                            BorderThickness="1"
+                                            Visibility="{Binding HasPlan, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <StackPanel>
+                                            <TextBlock FontFamily="Consolas, monospace" FontSize="11"
+                                                       Foreground="#FF00FFAA" TextWrapping="Wrap"
+                                                       Margin="0,0,0,4">
+                                                <Run Text="[Plan] " Foreground="#88E0FFFF"/>
+                                                <Run Text="{Binding PlanOverview, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <ItemsControl ItemsSource="{Binding PlanSubTasks}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock FontFamily="Consolas, monospace" FontSize="10"
+                                                                   TextWrapping="Wrap">
+                                                            <Run Text="{Binding StatusIcon, Mode=OneWay}"
+                                                                 Foreground="{Binding StatusColor, Mode=OneWay}"/>
+                                                            <Run Text=" "/>
+                                                            <Run Text="{Binding Description, Mode=OneWay}"
+                                                                 Foreground="{Binding StatusColor, Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
                                     <!-- ReAct thinking steps (assistant only) -->
                                     <ItemsControl ItemsSource="{Binding Steps}"
                                                   Visibility="{Binding HasSteps, Converter={StaticResource BoolToVisibilityConverter}}">
