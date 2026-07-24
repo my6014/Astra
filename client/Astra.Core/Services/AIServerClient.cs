@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Astra.Core.Models;
@@ -10,6 +11,12 @@ public class AIServerClient
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly string _authToken;
+
+    private static readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
     public AIServerClient(ServerConfig server)
     {
@@ -35,17 +42,17 @@ public class AIServerClient
 
     public async Task<ChatResponse> ChatAsync(ChatRequest request, CancellationToken ct = default)
     {
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, _jsonOptions);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
         var resp = await _http.PostAsync($"{_baseUrl}/chat", content, ct);
         resp.EnsureSuccessStatusCode();
         var body = await resp.Content.ReadAsStringAsync(ct);
-        return JsonSerializer.Deserialize<ChatResponse>(body) ?? new ChatResponse();
+        return JsonSerializer.Deserialize<ChatResponse>(body, _jsonOptions) ?? new ChatResponse();
     }
 
-    public async IAsyncEnumerable<string> ChatStreamAsync(ChatRequest request, CancellationToken ct = default)
+    public async IAsyncEnumerable<string> ChatStreamAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, _jsonOptions);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
         var requestMsg = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/chat/stream") { Content = content };
         using var resp = await _http.SendAsync(requestMsg, HttpCompletionOption.ResponseHeadersRead, ct);

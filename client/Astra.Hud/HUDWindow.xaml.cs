@@ -12,7 +12,9 @@ public partial class HUDWindow : Window
     private readonly MainViewModel _vm;
     private readonly SystemMonitorService _monitor;
     private readonly ConfigService _config;
+    private readonly AIServerClient _aiClient;
     private PeriodicTimer? _statusTimer;
+    private ChatWindow? _chatWindow;
 
     public HUDWindow()
     {
@@ -21,6 +23,7 @@ public partial class HUDWindow : Window
         _config = new ConfigService();
         _vm = new MainViewModel();
         _monitor = new SystemMonitorService();
+        _aiClient = new AIServerClient(_config.LoadSettings().Server);
         DataContext = _vm;
 
         Loaded += HUDWindow_Loaded;
@@ -51,6 +54,27 @@ public partial class HUDWindow : Window
             DragMove();
     }
 
+    private void Core_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        OpenChat();
+    }
+
+    private void ChatButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenChat();
+    }
+
+    private void OpenChat()
+    {
+        if (_chatWindow == null)
+        {
+            _chatWindow = new ChatWindow(_aiClient);
+            _chatWindow.Closed += (s, e) => _chatWindow = null;
+        }
+        _chatWindow.Show();
+        _chatWindow.Activate();
+    }
+
     private async Task StartStatusPollingAsync()
     {
         var settings = _config.LoadSettings();
@@ -79,9 +103,7 @@ public partial class HUDWindow : Window
     {
         try
         {
-            var settings = _config.LoadSettings();
-            var client = new AIServerClient(settings.Server);
-            var ok = await client.HealthCheckAsync();
+            var ok = await _aiClient.HealthCheckAsync();
             _vm.StatusText = ok ? "Server connected" : "Server offline";
         }
         catch

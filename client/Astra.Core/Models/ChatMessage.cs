@@ -1,11 +1,19 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace Astra.Core.Models;
 
-public class ChatMessage
+public partial class ChatMessage : ObservableObject
 {
-    public string Role { get; set; } = string.Empty;
-    public string Content { get; set; } = string.Empty;
+    [ObservableProperty]
+    private string _role = string.Empty;
+
+    [ObservableProperty]
+    private string _content = string.Empty;
+
     public DateTime Timestamp { get; set; } = DateTime.Now;
-    public bool IsStreaming { get; set; }
+
+    [ObservableProperty]
+    private bool _isStreaming;
 }
 
 public class ChatRequest

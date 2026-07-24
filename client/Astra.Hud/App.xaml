@@ -6,6 +6,11 @@
     <Application.Resources>
         <ResourceDictionary>
             <conv:PercentToWidthConverter x:Key="PercentToWidthConverter" MaxWidth="200" />
+            <conv:RoleToAlignmentConverter x:Key="RoleToAlignmentConverter" />
+            <conv:RoleToBgConverter x:Key="RoleToBgConverter" />
+            <conv:RoleToBorderConverter x:Key="RoleToBorderConverter" />
+            <conv:RoleToLabelConverter x:Key="RoleToLabelConverter" />
+            <conv:InverseBoolConverter x:Key="InverseBoolConverter" />
             <Color x:Key="AccentColor">#FF00FFFF</Color>
             <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
             <SolidColorBrush x:Key="AccentDimBrush" Color="#6600FFFF" />

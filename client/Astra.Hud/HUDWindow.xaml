@@ -99,7 +99,9 @@
                          Fill="{StaticResource AccentBrush}"
                          Opacity="0.6"
                          HorizontalAlignment="Center"
-                         VerticalAlignment="Center">
+                         VerticalAlignment="Center"
+                         Cursor="Hand"
+                         MouseLeftButtonDown="Core_MouseLeftButtonDown">
                     <Ellipse.Effect>
                         <DropShadowEffect Color="#00FFFF" ShadowDepth="0" BlurRadius="20" />
                     </Ellipse.Effect>
@@ -181,6 +183,20 @@
                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource HudText}"
                            Foreground="{StaticResource TextDimBrush}"
                            Margin="0,4,0,0" FontStyle="Italic" />
+
+                <Button Content="CHAT &#x25B6;"
+                        Margin="0,10,0,0"
+                        Height="28"
+                        Background="#1A00FFFF"
+                        BorderBrush="#FF00FFFF"
+                        BorderThickness="1"
+                        Foreground="#FF00FFFF"
+                        FontFamily="Consolas, monospace"
+                        FontSize="10"
+                        Cursor="Hand"
+                        Padding="8,0"
+                        HorizontalContentAlignment="Center"
+                        Click="ChatButton_Click" />
             </StackPanel>
         </Grid>
     </Border>
