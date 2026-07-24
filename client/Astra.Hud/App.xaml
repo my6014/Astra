@@ -11,6 +11,8 @@
             <conv:RoleToBorderConverter x:Key="RoleToBorderConverter" />
             <conv:RoleToLabelConverter x:Key="RoleToLabelConverter" />
             <conv:InverseBoolConverter x:Key="InverseBoolConverter" />
+            <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <conv:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
             <Color x:Key="AccentColor">#FF00FFFF</Color>
             <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
             <SolidColorBrush x:Key="AccentDimBrush" Color="#6600FFFF" />

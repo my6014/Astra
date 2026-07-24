@@ -80,6 +80,51 @@
                                                FontSize="10"
                                                Foreground="#66E0FFFF"
                                                Margin="0,0,0,2" />
+
+                                    <!-- ReAct thinking steps (assistant only) -->
+                                    <ItemsControl ItemsSource="{Binding Steps}"
+                                                  Visibility="{Binding HasSteps, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border MaxWidth="340"
+                                                        Background="#0A00FFFF"
+                                                        CornerRadius="4"
+                                                        Padding="6,4"
+                                                        Margin="0,2"
+                                                        BorderBrush="#1A00FFFF"
+                                                        BorderThickness="1">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Thought, StringFormat='[Thinking] {0}'}"
+                                                                   FontFamily="Consolas, monospace" FontSize="10"
+                                                                   Foreground="#88E0FFFF" TextWrapping="Wrap"
+                                                                   Visibility="{Binding Thought, Converter={StaticResource StringToVisibilityConverter}}" />
+                                                        <ItemsControl ItemsSource="{Binding Actions}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock FontFamily="Consolas, monospace" FontSize="10"
+                                                                               Foreground="#FF00FFFF" TextWrapping="Wrap">
+                                                                        <Run Text="[Action] " Foreground="#99E0FFFF"/>
+                                                                        <Run Text="{Binding Tool, Mode=OneWay}"/><Run Text="("/>
+                                                                        <Run Text="{Binding Args, Mode=OneWay}"/><Run Text=")"/>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <ItemsControl ItemsSource="{Binding Observations}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Text="{Binding ., StringFormat='[Result] {0}'}"
+                                                                               FontFamily="Consolas, monospace" FontSize="10"
+                                                                               Foreground="#66E0FFFF" TextWrapping="Wrap" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
                                     <Border MaxWidth="340"
                                             Background="{Binding Role, Converter={StaticResource RoleToBgConverter}}"
                                             CornerRadius="8"

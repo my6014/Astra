@@ -69,4 +69,48 @@ public class AIServerClient
             yield return line;
         }
     }
+
+    /// <summary>
+    /// Structured SSE streaming that distinguishes text chunks from ReAct step events.
+    /// </summary>
+    public async IAsyncEnumerable<StreamEvent> ChatStreamEventsAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await foreach (var line in ChatStreamAsync(request, ct))
+        {
+            if (line.StartsWith("{"))
+            {
+                var evt = TryParseSseJson(line);
+                if (evt != null)
+                {
+                    yield return evt;
+                    continue;
+                }
+            }
+            yield return new StreamEvent { Type = StreamEventType.Text, Text = line };
+        }
+        yield return new StreamEvent { Type = StreamEventType.Done };
+    }
+
+    private static StreamEvent? TryParseSseJson(string line)
+    {
+        try
+        {
+            var blob = JsonSerializer.Deserialize<SseJsonBlob>(line, _jsonOptions);
+            if (blob?.Type == null) return null;
+
+            return blob.Type switch
+            {
+                "step_start"       => new StreamEvent { Type = StreamEventType.StepStart,       Turn = blob.Turn },
+                "step_thought"     => new StreamEvent { Type = StreamEventType.StepThought,     Text = blob.Text, Turn = blob.Turn },
+                "step_action"      => new StreamEvent { Type = StreamEventType.StepAction,      Tool = blob.Tool, Args = blob.Args, Turn = blob.Turn },
+                "step_observation" => new StreamEvent { Type = StreamEventType.StepObservation, Result = blob.Result, Turn = blob.Turn },
+                "tool_log"         => new StreamEvent { Type = StreamEventType.StepAction,      Tool = blob.Tool, Args = blob.Args },
+                _                  => null
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }

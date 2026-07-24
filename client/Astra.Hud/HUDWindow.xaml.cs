@@ -4,6 +4,7 @@ using System.Windows.Media.Animation;
 using Astra.Core.ViewModels;
 using Astra.Core.Services;
 using Astra.Agent.SystemMonitor;
+using Astra.Agent.Tools;
 
 namespace Astra.Hud;
 
@@ -13,6 +14,7 @@ public partial class HUDWindow : Window
     private readonly SystemMonitorService _monitor;
     private readonly ConfigService _config;
     private readonly AIServerClient _aiClient;
+    private readonly ToolManager _toolManager;
     private PeriodicTimer? _statusTimer;
     private ChatWindow? _chatWindow;
 
@@ -24,6 +26,7 @@ public partial class HUDWindow : Window
         _vm = new MainViewModel();
         _monitor = new SystemMonitorService();
         _aiClient = new AIServerClient(_config.LoadSettings().Server);
+        _toolManager = new ToolManager();
         DataContext = _vm;
 
         Loaded += HUDWindow_Loaded;
@@ -68,7 +71,7 @@ public partial class HUDWindow : Window
     {
         if (_chatWindow == null)
         {
-            _chatWindow = new ChatWindow(_aiClient);
+            _chatWindow = new ChatWindow(_aiClient, _toolManager);
             _chatWindow.Closed += (s, e) => _chatWindow = null;
         }
         _chatWindow.Show();

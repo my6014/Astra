@@ -20,6 +20,12 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSending;
 
+    /// <summary>
+    /// Raised when the server returns a tool result that requires client-side execution
+    /// (e.g., open_application). Subscribe to handle local tool calls.
+    /// </summary>
+    public event Action<ToolLog>? ClientActionRequested;
+
     public IRelayCommand SendCommand { get; }
     public IRelayCommand ClearCommand { get; }
 
@@ -65,15 +71,74 @@ public partial class ChatViewModel : ObservableObject
                 History = history
             };
 
-            await foreach (var chunk in _client.ChatStreamAsync(request))
+            // ReAct step building state
+            var buildingStep = false;
+            var currentStep = new ReActStepInfo();
+
+            await foreach (var evt in _client.ChatStreamEventsAsync(request))
             {
-                _currentStreamingMessage.Content += chunk;
+                switch (evt.Type)
+                {
+                    case StreamEventType.StepStart:
+                        buildingStep = true;
+                        currentStep = new ReActStepInfo { Turn = evt.Turn };
+                        break;
+
+                    case StreamEventType.StepThought:
+                        if (buildingStep)
+                            currentStep.Thought = evt.Text ?? string.Empty;
+                        break;
+
+                    case StreamEventType.StepAction:
+                        if (buildingStep)
+                        {
+                            currentStep.Actions.Add(new ReActActionItem
+                            {
+                                Tool = evt.Tool ?? string.Empty,
+                                Args = evt.Args
+                            });
+
+                            // Check for client-side tool execution
+                            if (evt.Tool == "open_application")
+                            {
+                                var clientArgs = evt.Args ?? new Dictionary<string, object>();
+                                ClientActionRequested?.Invoke(new ToolLog
+                                {
+                                    Tool = evt.Tool,
+                                    Args = clientArgs
+                                });
+                            }
+                        }
+                        break;
+
+                    case StreamEventType.StepObservation:
+                        if (buildingStep && evt.Result != null)
+                        {
+                            // Format observation result as string
+                            var obsStr = evt.Result.TryGetValue("result", out var r)
+                                ? r?.ToString() ?? ""
+                                : System.Text.Json.JsonSerializer.Serialize(evt.Result);
+                            currentStep.Observations.Add(obsStr);
+
+                            // Finish this step and add to message
+                            _currentStreamingMessage.Steps.Add(currentStep);
+                            buildingStep = false;
+                        }
+                        break;
+
+                    case StreamEventType.Text:
+                        _currentStreamingMessage.Content += evt.Text ?? string.Empty;
+                        break;
+
+                    case StreamEventType.Done:
+                        break;
+                }
             }
         }
         catch (Exception ex)
         {
             if (_currentStreamingMessage != null)
-                _currentStreamingMessage.Content = $"\u26a0\uFE0F {ex.Message}";
+                _currentStreamingMessage.Content = $"\u26a0\ufe0f {ex.Message}";
         }
         finally
         {
