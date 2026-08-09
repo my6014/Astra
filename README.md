@@ -174,7 +174,8 @@ Astra/
     ├── PRD.md                  #   产品需求文档
     ├── Design.md               #   系统设计文档
     ├── API_Contract.md         #   API 契约
-    └── Progress.md             #   开发进度
+    ├── Progress.md             #   开发进度
+    └── Improvement_Roadmap.md  #   改进路线图与质量目标
 ```
 
 ---
@@ -223,7 +224,7 @@ Astra/
 | Phase 2.x | 🔲 | Semantic Kernel 评估、通知系统 |
 | Phase 3 | 🔲 | 语音交互、情绪系统、多 Agent 协作 |
 
-详见 `docs/Progress.md`。
+详见 `docs/Progress.md` 和 `docs/Improvement_Roadmap.md`。
 
 ---
 

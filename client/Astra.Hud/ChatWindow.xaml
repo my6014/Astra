@@ -3,21 +3,63 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:Astra.Core.ViewModels;assembly=Astra.Core"
         Title="Astra Chat"
-        Width="460" Height="620"
+        Width="480" Height="660"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
-        Topmost="True"
+        Topmost="False"
         ResizeMode="CanResizeWithGrip"
-        MinWidth="360" MinHeight="480"
+        MinWidth="380" MinHeight="500"
         WindowStartupLocation="CenterScreen">
 
-    <Border Background="#1A000000"
-            CornerRadius="16"
-            BorderBrush="#3300FFFF"
-            BorderThickness="1"
-            x:Name="TitleBar"
-            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+    <Window.Resources>
+        <!-- ═══ TYPING INDICATOR ANIMATION ═══ -->
+        <Storyboard x:Key="TypingDot1" RepeatBehavior="Forever"
+                    BeginTime="0:0:0">
+            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                             From="0.3" To="1.0" Duration="0:0:0.4"
+                             AutoReverse="True" />
+        </Storyboard>
+        <Storyboard x:Key="TypingDot2" RepeatBehavior="Forever"
+                    BeginTime="0:0:0.2">
+            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                             From="0.3" To="1.0" Duration="0:0:0.4"
+                             AutoReverse="True" />
+        </Storyboard>
+        <Storyboard x:Key="TypingDot3" RepeatBehavior="Forever"
+                    BeginTime="0:0:0.4">
+            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                             From="0.3" To="1.0" Duration="0:0:0.4"
+                             AutoReverse="True" />
+        </Storyboard>
+    </Window.Resources>
+
+    <!-- ═══════════════════════════════════════════════
+          MAIN WINDOW CONTENT
+          ═══════════════════════════════════════════════ -->
+    <Border CornerRadius="16">
+        <Border.Background>
+            <VisualBrush>
+                <VisualBrush.Visual>
+                    <Grid Width="480" Height="660">
+                        <Rectangle Fill="{StaticResource BgDeepBrush}" />
+                        <Rectangle Fill="{StaticResource DotGrid}" Opacity="0.015" />
+                        <Border>
+                            <Border.Background>
+                                <RadialGradientBrush Center="0.5,0" RadiusX="1.5" RadiusY="1">
+                                    <GradientStop Color="#00000000" Offset="0.4" />
+                                    <GradientStop Color="#22000000" Offset="1" />
+                                </RadialGradientBrush>
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                </VisualBrush.Visual>
+            </VisualBrush>
+        </Border.Background>
+
+        <Border.Effect>
+            <DropShadowEffect Color="#00FFFF" ShadowDepth="0" BlurRadius="30" Opacity="0.12" />
+        </Border.Effect>
 
         <Grid Margin="16">
             <Grid.RowDefinitions>
@@ -26,174 +68,326 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" Margin="0,0,0,12">
+            <!-- ═══════════ HEADER ═══════════ -->
+            <Grid Grid.Row="0" Margin="0,2,0,10"
+                  Background="Transparent"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="10" Height="10" Fill="#FF00FFFF"
-                             VerticalAlignment="Center" Margin="0,0,8,0">
-                        <Ellipse.BitmapEffect>
-                            <OuterGlowBitmapEffect GlowColor="#00FFFF" GlowSize="6" />
-                        </Ellipse.BitmapEffect>
+                    <!-- Pulsing status dot -->
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource SuccessBrush}"
+                             VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Ellipse Width="9" Height="9" Fill="{StaticResource SuccessBrush}"
+                             VerticalAlignment="Center" Margin="-17,0,0,0" Opacity="0.4">
+                        <Ellipse.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                         From="0.6" To="0" Duration="0:0:1.5"
+                                                         RepeatBehavior="Forever" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Ellipse.Triggers>
                     </Ellipse>
+
                     <TextBlock Text="ASTRA CHAT"
                                FontFamily="Consolas, monospace"
-                               FontSize="14"
+                               FontSize="15"
                                FontWeight="Bold"
-                               Foreground="#FF00FFFF"
-                               VerticalAlignment="Center" />
+                               Foreground="{StaticResource AccentBrush}"
+                               VerticalAlignment="Center">
+                        <TextBlock.Effect>
+                            <DropShadowEffect Color="#00FFFF" ShadowDepth="0"
+                                              BlurRadius="8" Opacity="0.4" />
+                        </TextBlock.Effect>
+                    </TextBlock>
                 </StackPanel>
 
-                <Button Grid.Column="1"
-                        Content="&#x2715;"
-                        Width="28" Height="28"
-                        Background="Transparent"
-                        BorderBrush="#3300FFFF"
-                        BorderThickness="1"
-                        Foreground="#FF00FFFF"
-                        FontSize="12"
-                        Cursor="Hand"
-                        Click="CloseButton_Click"
-                        Padding="0"
-                        VerticalContentAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Command="{Binding RegenerateCommand}"
+                            Style="{StaticResource NeonIconButton}"
+                            ToolTip="重新生成最后一条回复">
+                        <TextBlock Text="&#x21BB;" FontSize="16" />
+                    </Button>
+
+                    <!-- Clear chat button -->
+                    <Button Command="{Binding ClearCommand}"
+                            Style="{StaticResource NeonIconButton}"
+                            Margin="6,0,0,0"
+                            ToolTip="清空当前会话">
+                        <TextBlock Text="&#x2715;" FontSize="13" />
+                    </Button>
+
+                    <!-- Close button -->
+                    <Button Style="{StaticResource NeonIconButton}"
+                            Margin="6,0,0,0"
+                            Click="CloseButton_Click">
+                        <TextBlock Text="&#x2715;" FontSize="14" />
+                    </Button>
+                </StackPanel>
             </Grid>
 
+            <!-- ═══════════ MESSAGES AREA ═══════════ -->
             <Border Grid.Row="1"
-                    Background="#0D00FFFF"
-                    CornerRadius="8"
-                    BorderBrush="#1A00FFFF"
+                    Background="{StaticResource BgInputBrush}"
+                    CornerRadius="10"
+                    BorderBrush="{StaticResource AccentDarkBrush}"
                     BorderThickness="1"
-                    Padding="8">
-                <ScrollViewer x:Name="MessageScroll"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Messages}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,4"
+                    Padding="6">
+                <Grid>
+                    <ListBox ItemsSource="{Binding Messages}"
+                             x:Name="MessageList"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="IsHitTestVisible" Value="False" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="MessageContainer"
+                                            Margin="0,3"
+                                            Padding="0"
                                             HorizontalAlignment="{Binding Role, Converter={StaticResource RoleToAlignmentConverter}}">
-                                    <TextBlock Text="{Binding Role, Converter={StaticResource RoleToLabelConverter}}"
-                                               FontFamily="Consolas, monospace"
-                                               FontSize="10"
-                                               Foreground="#66E0FFFF"
-                                               Margin="0,0,0,2" />
 
-                                    <!-- Plan progress (multi-step planning) -->
-                                    <Border MaxWidth="340"
-                                            Background="#0F00FF88"
-                                            CornerRadius="6"
-                                            Padding="8,6"
-                                            Margin="0,2"
-                                            BorderBrush="#3300FF88"
-                                            BorderThickness="1"
-                                            Visibility="{Binding HasPlan, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <StackPanel>
-                                            <TextBlock FontFamily="Consolas, monospace" FontSize="11"
-                                                       Foreground="#FF00FFAA" TextWrapping="Wrap"
-                                                       Margin="0,0,0,4">
-                                                <Run Text="[Plan] " Foreground="#88E0FFFF"/>
-                                                <Run Text="{Binding PlanOverview, Mode=OneWay}"/>
-                                            </TextBlock>
-                                            <ItemsControl ItemsSource="{Binding PlanSubTasks}">
+                                        <StackPanel MaxWidth="380">
+                                            <!-- Timestamp + Role label -->
+                                            <StackPanel Orientation="Horizontal"
+                                                        Margin="4,0,4,3"
+                                                        HorizontalAlignment="{Binding Role, Converter={StaticResource RoleToAlignmentConverter}}">
+                                                <TextBlock Text="{Binding Role, Converter={StaticResource RoleToLabelConverter}}"
+                                                           FontFamily="Consolas" FontSize="9"
+                                                           FontWeight="Bold"
+                                                           Foreground="{Binding Role, Converter={StaticResource RoleToBorderConverter}}" />
+                                                <TextBlock Text=" · " FontFamily="Consolas" FontSize="9"
+                                                           Foreground="{StaticResource TextDimBrush}" />
+                                                <TextBlock Text="{Binding Timestamp, Converter={StaticResource TimeAgoConverter}}"
+                                                           FontFamily="Consolas" FontSize="9"
+                                                           Foreground="{StaticResource TextDimBrush}" />
+                                            </StackPanel>
+
+                                            <!-- Plan progress panel -->
+                                            <Border MaxWidth="360"
+                                                    Background="#0D00FF88"
+                                                    CornerRadius="6"
+                                                    Padding="10,8"
+                                                    Margin="4,2"
+                                                    BorderBrush="#1A00FF88"
+                                                    BorderThickness="1"
+                                                    Visibility="{Binding HasPlan, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <TextBlock Text="&#x25A0;" FontSize="8"
+                                                                   Foreground="#FF00FFAA" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBlock FontFamily="Consolas" FontSize="11"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#FF00FFAA" TextWrapping="Wrap">
+                                                            <Run Text="{Binding PlanOverview, Mode=OneWay}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <ItemsControl ItemsSource="{Binding PlanSubTasks}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                                    <TextBlock Text="{Binding StatusIcon, Mode=OneWay}"
+                                                                               Foreground="{Binding StatusColor, Mode=OneWay}"
+                                                                               FontFamily="Consolas" FontSize="12"
+                                                                               Width="18" />
+                                                                    <TextBlock Text="{Binding Description, Mode=OneWay}"
+                                                                               Foreground="{Binding StatusColor, Mode=OneWay}"
+                                                                               FontFamily="Consolas" FontSize="10"
+                                                                               TextWrapping="Wrap" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- ReAct thinking steps -->
+                                            <ItemsControl ItemsSource="{Binding Steps}"
+                                                          Visibility="{Binding HasSteps, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                          Margin="4,0">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <TextBlock FontFamily="Consolas, monospace" FontSize="10"
-                                                                   TextWrapping="Wrap">
-                                                            <Run Text="{Binding StatusIcon, Mode=OneWay}"
-                                                                 Foreground="{Binding StatusColor, Mode=OneWay}"/>
-                                                            <Run Text=" "/>
-                                                            <Run Text="{Binding Description, Mode=OneWay}"
-                                                                 Foreground="{Binding StatusColor, Mode=OneWay}"/>
-                                                        </TextBlock>
+                                                        <Border Background="0A00FFFF"
+                                                                CornerRadius="5"
+                                                                Padding="8,6"
+                                                                Margin="0,2"
+                                                                BorderBrush="1A00FFFF"
+                                                                BorderThickness="1">
+                                                            <StackPanel>
+                                                                <!-- Thought -->
+                                                                <TextBlock FontFamily="Consolas" FontSize="10"
+                                                                           Foreground="#99E0FFFF" TextWrapping="Wrap"
+                                                                           Visibility="{Binding Thought, Converter={StaticResource StringToVisibilityConverter}}">
+                                                                    <Run Text="&#x1F9E0; " /><Run Text="{Binding Thought, Mode=OneWay}" />
+                                                                </TextBlock>
+                                                                <!-- Actions -->
+                                                                <ItemsControl ItemsSource="{Binding Actions}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <TextBlock FontFamily="Consolas" FontSize="10"
+                                                                                       Foreground="#FF00FFFF" TextWrapping="Wrap"
+                                                                                       Margin="0,2,0,0">
+                                                                                <Run Text="  &#x2699; " Foreground="#88E0FFFF" />
+                                                                                <Run Text="{Binding Tool, Mode=OneWay}" FontWeight="Bold" />
+                                                                                <Run Text="(" Foreground="#AAE0FFFF" />
+                                                                                <Run Text="{Binding Args, Mode=OneWay}" Foreground="#88E0FFFF" />
+                                                                                <Run Text=")" Foreground="#AAE0FFFF" />
+                                                                            </TextBlock>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <!-- Observations -->
+                                                                <ItemsControl ItemsSource="{Binding Observations}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <TextBlock FontFamily="Consolas" FontSize="10"
+                                                                                       Foreground="#77E0FFFF" TextWrapping="Wrap"
+                                                                                       Margin="0,1,0,0">
+                                                                                <Run Text="  &#x2714; " Foreground="#55E0FFFF" />
+                                                                                <Run Text="{Binding ., Mode=OneWay}" />
+                                                                            </TextBlock>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </Border>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+
+                                            <!-- Message bubble -->
+                                            <Border x:Name="BubbleContainer"
+                                                    CornerRadius="10"
+                                                    Padding="12,8"
+                                                    Margin="4,0"
+                                                    Background="{Binding Role, Converter={StaticResource RoleToBgConverter}}"
+                                                    BorderBrush="{Binding Role, Converter={StaticResource RoleToBorderConverter}}"
+                                                    BorderThickness="0.5">
+
+                                                <!-- Message content -->
+                                                <TextBlock Text="{Binding Content}"
+                                                           FontFamily="Consolas, monospace"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                                           TextWrapping="Wrap"
+                                                           LineHeight="18" />
+                                            </Border>
+
+                                            <!-- Typing indicator -->
+                                            <StackPanel x:Name="TypingIndicator"
+                                                        Orientation="Horizontal"
+                                                        Margin="10,6,0,0"
+                                                        HorizontalAlignment="Left"
+                                                        Visibility="{Binding IsStreaming, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Ellipse x:Name="TypingDot1" Width="5" Height="5"
+                                                         Fill="{StaticResource AccentBrush}"
+                                                         Margin="0,0,4,0" Opacity="0.3" />
+                                                <Ellipse x:Name="TypingDot2" Width="5" Height="5"
+                                                         Fill="{StaticResource AccentBrush}"
+                                                         Margin="0,0,4,0" Opacity="0.3" />
+                                                <Ellipse x:Name="TypingDot3" Width="5" Height="5"
+                                                         Fill="{StaticResource AccentBrush}"
+                                                         Opacity="0.3" />
+                                            </StackPanel>
+
+                                            <TextBlock Text="GENERATION STOPPED"
+                                                       Margin="10,5,0,0"
+                                                       FontFamily="Consolas"
+                                                       FontSize="9"
+                                                       Foreground="{StaticResource WarningBrush}"
+                                                       Visibility="{Binding WasCancelled, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         </StackPanel>
                                     </Border>
+                                </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                                    <!-- ReAct thinking steps (assistant only) -->
-                                    <ItemsControl ItemsSource="{Binding Steps}"
-                                                  Visibility="{Binding HasSteps, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border MaxWidth="340"
-                                                        Background="#0A00FFFF"
-                                                        CornerRadius="4"
-                                                        Padding="6,4"
-                                                        Margin="0,2"
-                                                        BorderBrush="#1A00FFFF"
-                                                        BorderThickness="1">
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Thought, StringFormat='[Thinking] {0}'}"
-                                                                   FontFamily="Consolas, monospace" FontSize="10"
-                                                                   Foreground="#88E0FFFF" TextWrapping="Wrap"
-                                                                   Visibility="{Binding Thought, Converter={StaticResource StringToVisibilityConverter}}" />
-                                                        <ItemsControl ItemsSource="{Binding Actions}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <TextBlock FontFamily="Consolas, monospace" FontSize="10"
-                                                                               Foreground="#FF00FFFF" TextWrapping="Wrap">
-                                                                        <Run Text="[Action] " Foreground="#99E0FFFF"/>
-                                                                        <Run Text="{Binding Tool, Mode=OneWay}"/><Run Text="("/>
-                                                                        <Run Text="{Binding Args, Mode=OneWay}"/><Run Text=")"/>
-                                                                    </TextBlock>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                        <ItemsControl ItemsSource="{Binding Observations}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate>
-                                                                    <TextBlock Text="{Binding ., StringFormat='[Result] {0}'}"
-                                                                               FontFamily="Consolas, monospace" FontSize="10"
-                                                                               Foreground="#66E0FFFF" TextWrapping="Wrap" />
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <Border MaxWidth="340"
-                                            Background="{Binding Role, Converter={StaticResource RoleToBgConverter}}"
-                                            CornerRadius="8"
-                                            Padding="10,8"
-                                            BorderBrush="{Binding Role, Converter={StaticResource RoleToBorderConverter}}"
-                                            BorderThickness="1">
-                                        <TextBlock Text="{Binding Content}"
-                                                   FontFamily="Consolas, monospace"
-                                                   FontSize="12"
-                                                   Foreground="#FFE0FFFF"
-                                                   TextWrapping="Wrap" />
-                                    </Border>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                    <!-- Scroll-to-bottom floating button (for when scrolled up) -->
+                    <Button x:Name="ScrollToBottomBtn"
+                            Content="&#x2193;"
+                            Width="32" Height="32"
+                            Background="#CC101820"
+                            BorderBrush="{StaticResource AccentMutedBrush}"
+                            BorderThickness="1"
+                            Foreground="{StaticResource AccentBrush}"
+                            FontSize="16"
+                            Cursor="Hand"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,8,8"
+                            Visibility="Collapsed"
+                            Click="ScrollToBottomBtn_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="16"
+                                        x:Name="border">
+                                    <ContentPresenter HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="border" Property="Background" Value="#EE202830" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
             </Border>
 
-            <Grid Grid.Row="2" Margin="0,12,0,0">
+            <!-- ═══════════ INPUT AREA ═══════════ -->
+            <Grid Grid.Row="2" Margin="0,10,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Border Background="#0D00FFFF"
-                        BorderBrush="#3300FFFF"
+                <Border Background="{StaticResource BgCardBrush}"
+                        BorderBrush="{StaticResource AccentDarkBrush}"
                         BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="0">
+                        CornerRadius="10"
+                        Padding="0"
+                        x:Name="InputBorder">
+                    <Border.Triggers>
+                        <EventTrigger RoutedEvent="GotFocus"
+                                      SourceName="InputBox" />
+                    </Border.Triggers>
                     <TextBox x:Name="InputBox"
                              Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                              Background="Transparent"
-                             Foreground="#FFE0FFFF"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             CaretBrush="#FF00FFFF"
                              BorderThickness="0"
-                             Padding="10,8"
+                             Padding="12,10"
                              FontFamily="Consolas, monospace"
                              FontSize="12"
                              VerticalContentAlignment="Center"
@@ -208,18 +402,47 @@
                 <Button Grid.Column="1"
                         Command="{Binding SendCommand}"
                         Margin="8,0,0,0"
-                        Width="60" Height="36"
-                        Background="#1A00FFFF"
-                        BorderBrush="#FF00FFFF"
-                        BorderThickness="1"
-                        Foreground="#FF00FFFF"
-                        FontFamily="Consolas, monospace"
-                        FontSize="11"
-                        Cursor="Hand"
-                        IsEnabled="{Binding SendCommand}">
-                    <TextBlock Text="SEND" />
+                        Width="56" Height="40"
+                        Padding="0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource NeonButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSending}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="SEND" FontSize="11" FontWeight="Bold" />
+                </Button>
+
+                <Button Grid.Column="1"
+                        Command="{Binding StopCommand}"
+                        Margin="8,0,0,0"
+                        Width="56" Height="40"
+                        Padding="0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource NeonButton}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSending}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="STOP" FontSize="11" FontWeight="Bold" />
                 </Button>
             </Grid>
+
+            <!-- Keyboard hint -->
+            <TextBlock Grid.Row="2"
+                       Text="Enter to send · Shift+Enter for new line"
+                       FontFamily="Consolas" FontSize="8"
+                       Foreground="{StaticResource TextDimBrush}"
+                       HorizontalAlignment="Left"
+                       Margin="4,54,0,0"
+                       Opacity="0.4" />
         </Grid>
     </Border>
 </Window>

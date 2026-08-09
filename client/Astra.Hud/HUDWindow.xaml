@@ -1,203 +1,333 @@
 <Window x:Class="Astra.Hud.HUDWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:Astra.Core.ViewModels;assembly=Astra.Core"
-        Title="Astra HUD"
-        Width="360" Height="520"
+        Title="Astra Companion"
+        Width="240" Height="286"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
-        Topmost="True"
         ResizeMode="NoResize"
-        WindowStartupLocation="Manual"
-        Left="1540" Top="200">
+        ShowInTaskbar="False"
+        Topmost="False"
+        WindowStartupLocation="Manual">
 
     <Window.Resources>
-        <Storyboard x:Key="CoreRotate" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetName="CoreRotateTransform"
+        <Storyboard x:Key="OrbitOuter" RepeatBehavior="Forever"
+                    Timeline.DesiredFrameRate="30">
+            <DoubleAnimation Storyboard.TargetName="OuterOrbitTransform"
                              Storyboard.TargetProperty="Angle"
-                             From="0" To="360" Duration="0:0:8" />
+                             From="0" To="360" Duration="0:0:18" />
         </Storyboard>
 
-        <Storyboard x:Key="ScanLine" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetName="ScanTranslate"
-                             Storyboard.TargetProperty="Y"
-                             From="-100" To="100" Duration="0:0:3" />
+        <Storyboard x:Key="OrbitInner" RepeatBehavior="Forever"
+                    Timeline.DesiredFrameRate="30">
+            <DoubleAnimation Storyboard.TargetName="InnerOrbitTransform"
+                             Storyboard.TargetProperty="Angle"
+                             From="0" To="-360" Duration="0:0:11" />
         </Storyboard>
 
-        <Storyboard x:Key="PulseRing" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetName="PulseScale"
+        <Storyboard x:Key="CoreBreathe" RepeatBehavior="Forever"
+                    AutoReverse="True" Timeline.DesiredFrameRate="30">
+            <DoubleAnimation Storyboard.TargetName="CoreScale"
                              Storyboard.TargetProperty="ScaleX"
-                             From="0.8" To="1.2" Duration="0:0:2" AutoReverse="True" />
-            <DoubleAnimation Storyboard.TargetName="PulseScale"
+                             From="1" To="1.045" Duration="0:0:2.2">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="CoreScale"
                              Storyboard.TargetProperty="ScaleY"
-                             From="0.8" To="1.2" Duration="0:0:2" AutoReverse="True" />
-            <DoubleAnimation Storyboard.TargetName="PulseRingEllipse"
+                             From="1" To="1.045" Duration="0:0:2.2">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="CoreAura"
                              Storyboard.TargetProperty="Opacity"
-                             From="0.8" To="0.2" Duration="0:0:2" AutoReverse="True" />
+                             From="0.22" To="0.48" Duration="0:0:2.2" />
         </Storyboard>
+
+        <Storyboard x:Key="StatusPulse" RepeatBehavior="Forever"
+                    AutoReverse="True" Timeline.DesiredFrameRate="24">
+            <DoubleAnimation Storyboard.TargetName="StatusDot"
+                             Storyboard.TargetProperty="Opacity"
+                             From="0.35" To="1" Duration="0:0:1.1" />
+        </Storyboard>
+
+        <Storyboard x:Key="CompanionEnter">
+            <DoubleAnimation Storyboard.TargetName="MainBorder"
+                             Storyboard.TargetProperty="Opacity"
+                             From="0" To="1" Duration="0:0:0.3" />
+            <DoubleAnimation Storyboard.TargetName="CompanionScale"
+                             Storyboard.TargetProperty="ScaleX"
+                             From="0.94" To="1" Duration="0:0:0.35">
+                <DoubleAnimation.EasingFunction>
+                    <BackEase EasingMode="EaseOut" Amplitude="0.18" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="CompanionScale"
+                             Storyboard.TargetProperty="ScaleY"
+                             From="0.94" To="1" Duration="0:0:0.35">
+                <DoubleAnimation.EasingFunction>
+                    <BackEase EasingMode="EaseOut" Amplitude="0.18" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+
+        <Style x:Key="CompanionIconButton" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#2E00FFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#2200FFFF" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#9900FFFF" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrightBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#3800FFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CoreButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Border x:Name="DragArea"
-            Background="#1A000000"
-            CornerRadius="16"
-            BorderBrush="#3300FFFF"
+    <Border x:Name="MainBorder"
+            Margin="4"
+            CornerRadius="14"
+            BorderBrush="#6800FFFF"
             BorderThickness="1"
-            MouseLeftButtonDown="DragArea_MouseLeftButtonDown">
+            Opacity="0"
+            RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform>
+            <ScaleTransform x:Name="CompanionScale" />
+        </Border.RenderTransform>
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#F20A111B" Offset="0" />
+                <GradientStop Color="#F20B1720" Offset="0.55" />
+                <GradientStop Color="#F2081018" Offset="1" />
+            </LinearGradientBrush>
+        </Border.Background>
+        <Border.ContextMenu>
+            <ContextMenu Opened="CompanionMenu_Opened">
+                <MenuItem Header="打开聊天" Click="ChatMenuItem_Click" />
+                <MenuItem x:Name="PinMenuItem" Header="始终置顶"
+                          IsCheckable="True" Click="PinMenuItem_Click" />
+                <Separator />
+                <MenuItem Header="隐藏桌宠" Click="HideMenuItem_Click" />
+                <MenuItem Header="退出 Astra" Click="ExitMenuItem_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
 
-        <Grid Margin="16">
+        <Grid Margin="12,8,12,10">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="32" />
+                <RowDefinition Height="142" />
+                <RowDefinition Height="48" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock Grid.Row="0"
-                       Text="ASTRA CORE"
-                       Style="{StaticResource HudTitleText}"
-                       HorizontalAlignment="Center"
-                       Foreground="{StaticResource AccentBrush}" />
-
-            <Grid Grid.Row="1" Margin="0,20">
-                <Ellipse Width="120" Height="120"
-                         Stroke="{StaticResource AccentDimBrush}"
-                         StrokeThickness="1"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center" />
-
-                <Ellipse Width="100" Height="100"
-                         Stroke="{StaticResource AccentBrush}"
-                         StrokeThickness="2"
-                         StrokeDashArray="4 2"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center">
-                    <Ellipse.RenderTransform>
-                        <RotateTransform x:Name="CoreRotateTransform" Angle="0" CenterX="50" CenterY="50" />
-                    </Ellipse.RenderTransform>
-                </Ellipse>
-
-                <Ellipse x:Name="PulseRingEllipse"
-                         Width="140" Height="140"
-                         Stroke="{StaticResource AccentBrush}"
-                         StrokeThickness="1"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center"
-                         Opacity="0.5">
-                    <Ellipse.RenderTransform>
-                        <ScaleTransform x:Name="PulseScale" ScaleX="1" ScaleY="1" CenterX="70" CenterY="70" />
-                    </Ellipse.RenderTransform>
-                    <Ellipse.OpacityMask>
-                        <RadialGradientBrush>
-                            <GradientStop Color="#00FFFFFF" Offset="0.9" />
-                            <GradientStop Color="#FFFFFFFF" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.OpacityMask>
-                </Ellipse>
-
-                <Ellipse Width="40" Height="40"
-                         Fill="{StaticResource AccentBrush}"
-                         Opacity="0.6"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center"
-                         Cursor="Hand"
-                         MouseLeftButtonDown="Core_MouseLeftButtonDown">
-                    <Ellipse.Effect>
-                        <DropShadowEffect Color="#00FFFF" ShadowDepth="0" BlurRadius="20" />
-                    </Ellipse.Effect>
-                </Ellipse>
-
-                <Rectangle x:Name="ScanLineRect"
-                           Width="160" Height="2"
-                           Fill="{StaticResource AccentBrush}"
-                           Opacity="0.5"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center">
-                    <Rectangle.RenderTransform>
-                        <TranslateTransform x:Name="ScanTranslate" X="0" Y="0" />
-                    </Rectangle.RenderTransform>
-                    <Rectangle.OpacityMask>
-                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                            <GradientStop Color="#00FFFFFF" Offset="0" />
-                            <GradientStop Color="#FFFFFFFF" Offset="0.5" />
-                            <GradientStop Color="#00FFFFFF" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.OpacityMask>
-                </Rectangle>
+            <Grid Grid.Row="0" Background="Transparent"
+                  MouseLeftButtonDown="DragSurface_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot" Width="7" Height="7"
+                             Fill="{Binding IsOnline, Converter={StaticResource BoolToColorConverter}}"
+                             Margin="2,0,8,0" />
+                    <TextBlock Text="ASTRA" FontFamily="Consolas"
+                               FontSize="12" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="  COMPANION" FontFamily="Consolas"
+                               FontSize="8" Foreground="{StaticResource TextDimBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="⠿" FontSize="16"
+                           Foreground="#5000FFFF" VerticalAlignment="Center"
+                           ToolTip="拖动桌宠" />
             </Grid>
 
-            <StackPanel Grid.Row="2" Margin="0,0,0,16">
-                <TextBlock Text="SYSTEM STATUS" Style="{StaticResource HudText}"
-                           Foreground="{StaticResource AccentBrush}" FontSize="10"
-                           Margin="0,0,0,6" />
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="60" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="40" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="CPU" Style="{StaticResource HudText}"
-                               Foreground="{StaticResource TextDimBrush}" />
-                    <Border Grid.Column="1" Height="8" CornerRadius="4"
-                            Background="#2200FFFF" Margin="8,0">
-                        <Rectangle Width="{Binding CpuUsage, Converter={StaticResource PercentToWidthConverter}}"
-                                   HorizontalAlignment="Left" Fill="{StaticResource AccentBrush}"
-                                   RadiusX="4" RadiusY="4" />
-                    </Border>
-                    <TextBlock Grid.Column="2" Text="{Binding CpuUsage, StringFormat={}{0:0}%}"
-                               Style="{StaticResource HudText}" HorizontalAlignment="Right" />
-                </Grid>
-                <Grid Margin="0,6,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="60" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="40" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="MEM" Style="{StaticResource HudText}"
-                               Foreground="{StaticResource TextDimBrush}" />
-                    <Border Grid.Column="1" Height="8" CornerRadius="4"
-                            Background="#2200FFFF" Margin="8,0">
-                        <Rectangle Width="{Binding MemoryUsage, Converter={StaticResource PercentToWidthConverter}}"
-                                   HorizontalAlignment="Left" Fill="{StaticResource AccentBrush}"
-                                   RadiusX="4" RadiusY="4" />
-                    </Border>
-                    <TextBlock Grid.Column="2" Text="{Binding MemoryUsage, StringFormat={}{0:0}%}"
-                               Style="{StaticResource HudText}" HorizontalAlignment="Right" />
-                </Grid>
-            </StackPanel>
+            <Grid Grid.Row="1">
+                <Ellipse x:Name="CoreAura" Width="128" Height="128"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Opacity="0.3">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#7000FFFF" Offset="0" />
+                            <GradientStop Color="#2500FFFF" Offset="0.55" />
+                            <GradientStop Color="#0000FFFF" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                    <Ellipse.CacheMode>
+                        <BitmapCache RenderAtScale="1.25" />
+                    </Ellipse.CacheMode>
+                </Ellipse>
 
-            <StackPanel Grid.Row="3">
-                <TextBlock Text="AI STATUS" Style="{StaticResource HudText}"
-                           Foreground="{StaticResource AccentBrush}" FontSize="10"
-                           Margin="0,0,0,6" />
-                <StackPanel Orientation="Horizontal">
-                    <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}"
-                             VerticalAlignment="Center" Margin="0,0,6,0">
-                        <Ellipse.Effect>
-                            <DropShadowEffect Color="#00FFFF" ShadowDepth="0" BlurRadius="6" />
-                        </Ellipse.Effect>
+                <Ellipse Width="124" Height="124"
+                         Stroke="#4400FFFF" StrokeThickness="1"
+                         StrokeDashArray="2 7"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.CacheMode>
+                        <BitmapCache RenderAtScale="1.25" />
+                    </Ellipse.CacheMode>
+                    <Ellipse.RenderTransform>
+                        <RotateTransform x:Name="OuterOrbitTransform" />
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+
+                <Ellipse Width="98" Height="98"
+                         Stroke="{StaticResource AccentBrush}" StrokeThickness="1.5"
+                         StrokeDashArray="8 5"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.CacheMode>
+                        <BitmapCache RenderAtScale="1.25" />
+                    </Ellipse.CacheMode>
+                    <Ellipse.RenderTransform>
+                        <RotateTransform x:Name="InnerOrbitTransform" />
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+
+                <Grid Width="72" Height="72"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <ScaleTransform x:Name="CoreScale" />
+                    </Grid.RenderTransform>
+                    <Ellipse>
+                        <Ellipse.Fill>
+                            <RadialGradientBrush GradientOrigin="0.36,0.3"
+                                                 Center="0.42,0.4">
+                                <GradientStop Color="#E8C7FFFF" Offset="0" />
+                                <GradientStop Color="#A000FFFF" Offset="0.32" />
+                                <GradientStop Color="#4700AACC" Offset="0.72" />
+                                <GradientStop Color="#10004A66" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
                     </Ellipse>
-                    <TextBlock Text="ONLINE" Style="{StaticResource HudText}"
-                               Foreground="{StaticResource AccentBrush}" />
-                </StackPanel>
-                <TextBlock Text="{Binding StatusText}" Style="{StaticResource HudText}"
-                           Foreground="{StaticResource TextDimBrush}"
-                           Margin="0,4,0,0" FontStyle="Italic" />
+                    <Ellipse Width="22" Height="22" Fill="#D8E8FFFF" />
+                </Grid>
 
-                <Button Content="CHAT &#x25B6;"
-                        Margin="0,10,0,0"
-                        Height="28"
-                        Background="#1A00FFFF"
-                        BorderBrush="#FF00FFFF"
-                        BorderThickness="1"
-                        Foreground="#FF00FFFF"
-                        FontFamily="Consolas, monospace"
-                        FontSize="10"
-                        Cursor="Hand"
-                        Padding="8,0"
-                        HorizontalContentAlignment="Center"
-                        Click="ChatButton_Click" />
-            </StackPanel>
+                <Button Style="{StaticResource CoreButton}"
+                        Width="112" Height="112"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Click="CoreButton_Click"
+                        ToolTip="打开 Astra 聊天" />
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="4,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <Grid>
+                        <TextBlock Text="CPU" FontFamily="Consolas" FontSize="8"
+                                   Foreground="{StaticResource TextDimBrush}" />
+                        <TextBlock Text="{Binding CpuUsage, StringFormat={}{0:0}%}"
+                                   FontFamily="Consolas" FontSize="9"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+                    <Border Height="3" Margin="0,5,0,0" Background="#2200FFFF"
+                            CornerRadius="2" ClipToBounds="True">
+                        <Rectangle Fill="{StaticResource AccentBrush}"
+                                   HorizontalAlignment="Stretch"
+                                   RenderTransformOrigin="0,0.5">
+                            <Rectangle.RenderTransform>
+                                <ScaleTransform x:Name="CpuBarScale" ScaleX="0" />
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <Grid>
+                        <TextBlock Text="MEM" FontFamily="Consolas" FontSize="8"
+                                   Foreground="{StaticResource TextDimBrush}" />
+                        <TextBlock Text="{Binding MemoryUsage, StringFormat={}{0:0}%}"
+                                   FontFamily="Consolas" FontSize="9"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+                    <Border Height="3" Margin="0,5,0,0" Background="#2200FFFF"
+                            CornerRadius="2" ClipToBounds="True">
+                        <Rectangle Fill="{StaticResource SuccessBrush}"
+                                   HorizontalAlignment="Stretch"
+                                   RenderTransformOrigin="0,0.5">
+                            <Rectangle.RenderTransform>
+                                <ScaleTransform x:Name="MemoryBarScale" ScaleX="0" />
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding StatusText}"
+                           FontFamily="Consolas" FontSize="8"
+                           Foreground="{StaticResource TextDimBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel x:Name="ActionDock" Grid.Column="1"
+                            Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource CompanionIconButton}"
+                            Content="&#xE8BD;" Click="ChatButton_Click"
+                            ToolTip="打开聊天" />
+                    <Button x:Name="PinButton" Style="{StaticResource CompanionIconButton}"
+                            Content="&#xE718;" Click="PinButton_Click"
+                            ToolTip="始终置顶" Margin="5,0,0,0" />
+                    <Button Style="{StaticResource CompanionIconButton}"
+                            Content="&#xE921;" Click="HideButton_Click"
+                            ToolTip="隐藏到托盘" Margin="5,0,0,0" />
+                </StackPanel>
+            </Grid>
         </Grid>
     </Border>
 </Window>

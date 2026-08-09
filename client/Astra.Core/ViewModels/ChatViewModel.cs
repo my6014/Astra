@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Linq;
-using System.Windows.Input;
+using System.Diagnostics;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Astra.Core.Models;
@@ -8,9 +8,12 @@ using Astra.Core.Services;
 
 namespace Astra.Core.ViewModels;
 
-public partial class ChatViewModel : ObservableObject
+public partial class ChatViewModel : ObservableObject, IDisposable
 {
+    private static readonly TimeSpan StreamUiInterval = TimeSpan.FromMilliseconds(33);
+
     private readonly AIServerClient _client;
+    private CancellationTokenSource? _sendCancellation;
     private ChatMessage? _currentStreamingMessage;
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
@@ -21,48 +24,116 @@ public partial class ChatViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSending;
 
-    /// <summary>
-    /// Raised when the server returns a tool result that requires client-side execution
-    /// (e.g., open_application). Subscribe to handle local tool calls.
-    /// </summary>
     public event Action<ToolLog>? ClientActionRequested;
 
-    public IRelayCommand SendCommand { get; }
+    public event Action? StreamUpdated;
+
+    public IAsyncRelayCommand SendCommand { get; }
+    public IAsyncRelayCommand RegenerateCommand { get; }
+    public IRelayCommand StopCommand { get; }
     public IRelayCommand ClearCommand { get; }
 
     public ChatViewModel(AIServerClient client)
     {
         _client = client;
-        SendCommand = new RelayCommand(OnSend, CanSend);
+        SendCommand = new AsyncRelayCommand(OnSendAsync, CanSend);
+        RegenerateCommand = new AsyncRelayCommand(OnRegenerateAsync, CanRegenerate);
+        StopCommand = new RelayCommand(CancelPendingRequest, CanStop);
         ClearCommand = new RelayCommand(OnClear);
+
+        Messages.CollectionChanged += (_, _) => RegenerateCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanSend() => !string.IsNullOrWhiteSpace(InputText) && !IsSending;
 
-    private async void OnSend()
+    private bool CanStop() => IsSending && _sendCancellation is { IsCancellationRequested: false };
+
+    private bool CanRegenerate()
     {
-        if (!CanSend()) return;
+        if (IsSending || Messages.Count < 2 || Messages[^1].Role != "assistant")
+            return false;
+
+        return Messages.Take(Messages.Count - 1).Any(message => message.Role == "user");
+    }
+
+    private async Task OnSendAsync()
+    {
+        if (!CanSend())
+            return;
 
         var userContent = InputText.Trim();
+        var history = BuildHistory(Messages.Count);
+
         InputText = string.Empty;
-        IsSending = true;
-        SendCommand.NotifyCanExecuteChanged();
+        Messages.Add(new ChatMessage { Role = "user", Content = userContent });
+        await GenerateResponseAsync(userContent, history);
+    }
 
-        var history = Messages
-            .Where(m => !string.IsNullOrEmpty(m.Content))
-            .Select(m => new ChatMessage { Role = m.Role, Content = m.Content })
+    private async Task OnRegenerateAsync()
+    {
+        if (!CanRegenerate())
+            return;
+
+        var userIndex = -1;
+        for (var index = Messages.Count - 2; index >= 0; index--)
+        {
+            if (Messages[index].Role == "user")
+            {
+                userIndex = index;
+                break;
+            }
+        }
+
+        if (userIndex < 0)
+            return;
+
+        var userContent = Messages[userIndex].Content;
+        while (Messages.Count > userIndex + 1)
+            Messages.RemoveAt(Messages.Count - 1);
+
+        await GenerateResponseAsync(userContent, BuildHistory(userIndex));
+    }
+
+    private List<ChatMessage> BuildHistory(int exclusiveEnd)
+    {
+        return Messages
+            .Take(exclusiveEnd)
+            .Where(message => !string.IsNullOrEmpty(message.Content))
+            .Select(message => new ChatMessage { Role = message.Role, Content = message.Content })
             .ToList();
+    }
 
-        var userMessage = new ChatMessage { Role = "user", Content = userContent };
-        Messages.Add(userMessage);
+    private async Task GenerateResponseAsync(string userContent, List<ChatMessage> history)
+    {
+        if (IsSending)
+            return;
 
-        _currentStreamingMessage = new ChatMessage
+        var cancellation = new CancellationTokenSource();
+        _sendCancellation = cancellation;
+        SetSendingState(true);
+
+        var assistantMessage = new ChatMessage
         {
             Role = "assistant",
             Content = string.Empty,
             IsStreaming = true
         };
-        Messages.Add(_currentStreamingMessage);
+        _currentStreamingMessage = assistantMessage;
+        Messages.Add(assistantMessage);
+
+        var textBuffer = new StringBuilder();
+        var flushTimer = Stopwatch.StartNew();
+
+        void FlushTextBuffer()
+        {
+            if (textBuffer.Length == 0)
+                return;
+
+            assistantMessage.Content += textBuffer.ToString();
+            textBuffer.Clear();
+            flushTimer.Restart();
+            StreamUpdated?.Invoke();
+        }
 
         try
         {
@@ -72,32 +143,40 @@ public partial class ChatViewModel : ObservableObject
                 History = history
             };
 
-            // ReAct step building state
             var buildingStep = false;
             var currentStep = new ReActStepInfo();
-
-            // Plan tracking state
             var hasPlan = false;
 
-            await foreach (var evt in _client.ChatStreamEventsAsync(request))
+            await foreach (var evt in _client.ChatStreamEventsAsync(request, cancellation.Token))
             {
+                cancellation.Token.ThrowIfCancellationRequested();
+
+                if (evt.Type == StreamEventType.Text)
+                {
+                    textBuffer.Append(evt.Text);
+                    if (flushTimer.Elapsed >= StreamUiInterval || textBuffer.Length >= 256)
+                        FlushTextBuffer();
+                    continue;
+                }
+
+                FlushTextBuffer();
+
                 switch (evt.Type)
                 {
                     case StreamEventType.PlanCreated:
                         hasPlan = true;
-                        _currentStreamingMessage.HasPlan = true;
-                        _currentStreamingMessage.PlanOverview = evt.Overview ?? string.Empty;
+                        assistantMessage.HasPlan = true;
+                        assistantMessage.PlanOverview = evt.Overview ?? string.Empty;
 
                         if (evt.SubTasks != null)
                         {
-                            foreach (var st in evt.SubTasks)
+                            foreach (var subTask in evt.SubTasks)
                             {
-                                _currentStreamingMessage.PlanSubTasks.Add(new PlanSubTaskItem
+                                assistantMessage.PlanSubTasks.Add(new PlanSubTaskItem
                                 {
-                                    SubtaskId = st.Id,
-                                    Description = st.Description,
-                                    Status = "pending",
-                                    StatusIcon = "○"
+                                    SubtaskId = subTask.Id,
+                                    Description = subTask.Description,
+                                    Status = "pending"
                                 });
                             }
                         }
@@ -106,34 +185,21 @@ public partial class ChatViewModel : ObservableObject
                     case StreamEventType.SubTaskStart:
                         if (hasPlan)
                         {
-                            var item = _currentStreamingMessage.PlanSubTasks
-                                .FirstOrDefault(s => s.SubtaskId == evt.SubTaskId);
+                            var item = assistantMessage.PlanSubTasks
+                                .FirstOrDefault(task => task.SubtaskId == evt.SubTaskId);
                             if (item != null)
-                            {
                                 item.Status = "active";
-                                item.StatusIcon = "◉";
-                                // Trigger status color update
-                                item.OnPropertyChanged(nameof(item.StatusColor));
-                            }
                         }
                         break;
 
                     case StreamEventType.SubTaskDone:
                         if (hasPlan)
                         {
-                            var item = _currentStreamingMessage.PlanSubTasks
-                                .FirstOrDefault(s => s.SubtaskId == evt.SubTaskId);
+                            var item = assistantMessage.PlanSubTasks
+                                .FirstOrDefault(task => task.SubtaskId == evt.SubTaskId);
                             if (item != null)
-                            {
                                 item.Status = evt.Ok ? "done" : "failed";
-                                item.StatusIcon = evt.Ok ? "✓" : "✗";
-                                item.OnPropertyChanged(nameof(item.StatusColor));
-                            }
                         }
-                        break;
-
-                    case StreamEventType.PlanComplete:
-                        // All subtasks done – plan summary will be in the text content
                         break;
 
                     case StreamEventType.StepStart:
@@ -155,14 +221,12 @@ public partial class ChatViewModel : ObservableObject
                                 Args = evt.Args
                             });
 
-                            // Check for client-side tool execution
                             if (evt.Tool == "open_application")
                             {
-                                var clientArgs = evt.Args ?? new Dictionary<string, object>();
                                 ClientActionRequested?.Invoke(new ToolLog
                                 {
                                     Tool = evt.Tool,
-                                    Args = clientArgs
+                                    Args = evt.Args ?? new Dictionary<string, object>()
                                 });
                             }
                         }
@@ -171,49 +235,78 @@ public partial class ChatViewModel : ObservableObject
                     case StreamEventType.StepObservation:
                         if (buildingStep && evt.Result != null)
                         {
-                            // Format observation result as string
-                            var obsStr = evt.Result.TryGetValue("result", out var r)
-                                ? r?.ToString() ?? ""
+                            var observation = evt.Result.TryGetValue("result", out var result)
+                                ? result?.ToString() ?? string.Empty
                                 : System.Text.Json.JsonSerializer.Serialize(evt.Result);
-                            currentStep.Observations.Add(obsStr);
-
-                            // Finish this step and add to message
-                            _currentStreamingMessage.Steps.Add(currentStep);
+                            currentStep.Observations.Add(observation);
+                            assistantMessage.Steps.Add(currentStep);
                             buildingStep = false;
                         }
                         break;
-
-                    case StreamEventType.Text:
-                        _currentStreamingMessage.Content += evt.Text ?? string.Empty;
-                        break;
-
-                    case StreamEventType.Done:
-                        break;
                 }
+
+                StreamUpdated?.Invoke();
             }
+
+            FlushTextBuffer();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            if (_currentStreamingMessage != null)
-                _currentStreamingMessage.Content = $"\u26a0\ufe0f {ex.Message}";
+            FlushTextBuffer();
+            assistantMessage.WasCancelled = true;
+            AppLogger.Info("chat", "Chat generation cancelled");
+        }
+        catch (Exception exception)
+        {
+            FlushTextBuffer();
+            assistantMessage.Content = string.IsNullOrEmpty(assistantMessage.Content)
+                ? $"⚠️ {exception.Message}"
+                : $"{assistantMessage.Content}\n\n⚠️ {exception.Message}";
+            AppLogger.Error("chat", "Chat generation failed", exception);
         }
         finally
         {
-            if (_currentStreamingMessage != null)
-                _currentStreamingMessage.IsStreaming = false;
+            assistantMessage.IsStreaming = false;
+            StreamUpdated?.Invoke();
+
+            if (ReferenceEquals(_sendCancellation, cancellation))
+                _sendCancellation = null;
+
+            cancellation.Dispose();
             _currentStreamingMessage = null;
-            IsSending = false;
-            SendCommand.NotifyCanExecuteChanged();
+            SetSendingState(false);
         }
+    }
+
+    public void CancelPendingRequest()
+    {
+        _sendCancellation?.Cancel();
+        StopCommand.NotifyCanExecuteChanged();
     }
 
     private void OnClear()
     {
+        CancelPendingRequest();
         Messages.Clear();
+    }
+
+    private void SetSendingState(bool value)
+    {
+        IsSending = value;
+        SendCommand.NotifyCanExecuteChanged();
+        RegenerateCommand.NotifyCanExecuteChanged();
+        StopCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnInputTextChanged(string value)
     {
         SendCommand.NotifyCanExecuteChanged();
+    }
+
+    public void Dispose()
+    {
+        CancelPendingRequest();
+        _sendCancellation?.Dispose();
+        _sendCancellation = null;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Astra.Core.Models;
@@ -15,11 +16,19 @@ public partial class ChatMessage : ObservableObject
     [ObservableProperty]
     private bool _isStreaming;
 
+    [ObservableProperty]
+    private bool _wasCancelled;
+
     /// <summary>ReAct thinking steps attached to this assistant message.</summary>
-    public List<ReActStepInfo> Steps { get; set; } = new();
+    public ObservableCollection<ReActStepInfo> Steps { get; } = new();
 
     /// <summary>Whether this message has ReAct steps to display.</summary>
     public bool HasSteps => Steps.Count > 0;
+
+    public ChatMessage()
+    {
+        Steps.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasSteps));
+    }
 
     // ── Plan tracking (for multi-step planning) ──────────────
 
@@ -118,7 +127,7 @@ public class StreamEvent
 
 // ── Plan models ───────────────────────────────────────────────────
 
-public class PlanSubTaskItem : ObservableObject
+public partial class PlanSubTaskItem : ObservableObject
 {
     [ObservableProperty]
     private string _subtaskId = string.Empty;
@@ -140,6 +149,18 @@ public class PlanSubTaskItem : ObservableObject
         "failed" => "#FFFF4444",
         _ => "#66E0FFFF"
     };
+
+    partial void OnStatusChanged(string value)
+    {
+        StatusIcon = value switch
+        {
+            "active" => "◉",
+            "done" => "✓",
+            "failed" => "✗",
+            _ => "○"
+        };
+        OnPropertyChanged(nameof(StatusColor));
+    }
 }
 
 /// <summary>A parsed JSON blob from SSE (used for deserialization).</summary>

@@ -8,6 +8,7 @@
     <RootNamespace>Astra.Hud</RootNamespace>
     <AssemblyName>Astra.Hud</AssemblyName>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon />
     <StartupObject>Astra.Hud.App</StartupObject>
   </PropertyGroup>
@@ -15,10 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Astra.Core\Astra.Core.csproj" />
     <ProjectReference Include="..\Astra.Agent\Astra.Agent.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.VisualBasic" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

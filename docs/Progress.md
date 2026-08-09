@@ -1,8 +1,10 @@
 # Astra 开发进度
 
-> 最后更新：2026-07-24
+> 最后更新：2026-08-09
 
-## 当前阶段：Phase 2（智能）进行中
+## 当前阶段：Phase 2.4（稳定化与桌宠化）进行中
+
+> 后续工作的优先级、验收标准和里程碑见 [Improvement_Roadmap.md](Improvement_Roadmap.md)。当前阶段优先提升可靠性、安全性和日常可用性，再扩展语音、多 Agent 等能力。
 
 ---
 
@@ -87,7 +89,38 @@ SSE 事件流:
 
 ## 进行中 🔄
 
-无
+### Phase 2.4：稳定化与桌宠化
+
+- [x] 紧凑桌宠主窗、拖动和边缘吸附
+- [x] 系统托盘、显示隐藏和置顶切换
+- [x] 桌宠位置与置顶状态持久化
+- [x] 桌宠与聊天工作台分离
+- [x] 客户端配置目录发现、`snake_case` 深度覆盖、启动校验和原子保存
+- [ ] 服务端配置模型与客户端完全对齐
+- [x] 客户端 JSONL 结构化日志、崩溃记录和关键状态转换日志
+- [ ] 服务端结构化日志、请求 ID 和关键静默异常治理
+- [x] 服务端健康自动探测、指数退避重连与状态刷新
+- [x] 原生 Windows CPU 与真实物理内存指标
+- [x] 客户端单实例控制
+- [ ] Python 服务端进程托管
+- [x] 客户端稳定性测试：配置、日志、系统指标和健康状态转换
+- [ ] 服务端、协议层和完整端到端测试
+- [ ] 可信工具协议、权限确认和结果回传
+
+### P1：聊天工作台（第一批）
+
+- [x] 停止当前生成并保留已接收内容
+- [x] 重新生成最后一条 Astra 回复
+- [x] 流式请求取消，隐藏或关闭聊天窗口时清理在途请求
+- [x] SSE 文本按约 30 FPS 合并刷新，降低布局频率
+- [x] 消息列表启用回收式 UI 虚拟化与智能跟随滚动
+- [x] ReAct 步骤集合变更可即时刷新
+- [ ] 编辑历史消息后重发
+- [ ] Markdown、代码块、复制和链接处理
+- [ ] 会话列表、搜索、重命名和删除
+- [ ] 超长消息与大量 ReAct 步骤渲染上限
+
+完整计划见 [Improvement_Roadmap.md](Improvement_Roadmap.md)。
 
 ### Phase 2.2：RAG 持久记忆（本次完成）
 
@@ -204,6 +237,7 @@ dotnet run --project client\Astra.Hud\Astra.Hud.csproj
 | [Design.md](Design.md) | 系统设计文档 |
 | [API_Contract.md](API_Contract.md) | 前后端通信契约 |
 | [Progress.md](Progress.md) | 开发进度（本文件） |
+| [Improvement_Roadmap.md](Improvement_Roadmap.md) | 改进路线图、优先级与验收标准 |
 | [setting.json](../config/setting.json) | 全局配置模板 |
 | [setting.local.json](../config/setting.local.json) | 本地敏感配置（不入库） |
 | [personality.json](../config/personality.json) | Astra 人格配置 |

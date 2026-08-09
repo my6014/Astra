@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -6,7 +7,7 @@ using Astra.Core.Models;
 
 namespace Astra.Core.Services;
 
-public class AIServerClient
+public sealed class AIServerClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _baseUrl;
@@ -29,12 +30,19 @@ public class AIServerClient
 
     public async Task<bool> HealthCheckAsync(CancellationToken ct = default)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+
         try
         {
-            var resp = await _http.GetAsync($"{_baseUrl}/health", ct);
+            using var resp = await _http.GetAsync($"{_baseUrl}/health", timeout.Token);
             return resp.IsSuccessStatusCode;
         }
-        catch
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (HttpRequestException)
         {
             return false;
         }
@@ -44,7 +52,7 @@ public class AIServerClient
     {
         var json = JsonSerializer.Serialize(request, _jsonOptions);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
-        var resp = await _http.PostAsync($"{_baseUrl}/chat", content, ct);
+        using var resp = await _http.PostAsync($"{_baseUrl}/chat", content, ct);
         resp.EnsureSuccessStatusCode();
         var body = await resp.Content.ReadAsStringAsync(ct);
         return JsonSerializer.Deserialize<ChatResponse>(body, _jsonOptions) ?? new ChatResponse();
@@ -54,19 +62,41 @@ public class AIServerClient
     {
         var json = JsonSerializer.Serialize(request, _jsonOptions);
         var content = new StringContent(json, Encoding.UTF8, "application/json");
-        var requestMsg = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/chat/stream") { Content = content };
+        using var requestMsg = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/chat/stream") { Content = content };
         using var resp = await _http.SendAsync(requestMsg, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();
         using var stream = await resp.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream);
-        while (!reader.EndOfStream)
+        using var cancellationRegistration = ct.Register(
+            static state => ((Stream)state!).Dispose(),
+            stream);
+
+        while (true)
         {
-            var line = await reader.ReadLineAsync(ct);
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            var line = await ReadStreamLineAsync(reader, ct);
+            if (line == null)
+                break;
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
             if (line.StartsWith("data: "))
-                line = line.Substring(6);
-            if (line == "[DONE]") break;
+                line = line[6..];
+            if (line == "[DONE]")
+                break;
             yield return line;
+        }
+    }
+
+    private static async Task<string?> ReadStreamLineAsync(StreamReader reader, CancellationToken ct)
+    {
+        try
+        {
+            return await reader.ReadLineAsync(ct);
+        }
+        catch (Exception exception) when (
+            ct.IsCancellationRequested &&
+            exception is ObjectDisposedException or IOException)
+        {
+            throw new OperationCanceledException("Chat stream was cancelled", exception, ct);
         }
     }
 
@@ -112,9 +142,18 @@ public class AIServerClient
                 _                  => null
             };
         }
-        catch
+        catch (JsonException exception)
         {
+            AppLogger.Warning(
+                "sse-parser",
+                $"Ignored malformed SSE event: {line[..Math.Min(line.Length, 256)]}",
+                exception);
             return null;
         }
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
     }
 }
